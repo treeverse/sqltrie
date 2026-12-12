@@ -1,10 +1,21 @@
 """Tests for `sqltrie` package."""
 
+import datetime as dt
 import os
+import uuid
+from functools import cached_property
 
 import pytest
 
-from sqltrie import UNCHANGED, Change, PyGTrie, ShortKeyError, SQLiteTrie, TrieNode
+from sqltrie import (
+    UNCHANGED,
+    Change,
+    JSONTrie,
+    PyGTrie,
+    ShortKeyError,
+    SQLiteTrie,
+    TrieNode,
+)
 
 
 @pytest.mark.parametrize("cls", [SQLiteTrie, PyGTrie])
@@ -171,3 +182,40 @@ def test_view(cls):
 
     view = trie.view(("a", "b", "c"))
     assert not list(view.items())
+
+
+class _JSONSQLiteTrie(JSONTrie):
+    @cached_property
+    def _trie(self):
+        return SQLiteTrie()
+
+    @classmethod
+    def open(cls, path):
+        ret = cls()
+        ret._trie = SQLiteTrie.open(path)
+        return ret
+
+
+def test_json_trie_round_trip():
+    trie = _JSONSQLiteTrie()
+
+    trie[("dict",)] = {"a": [1, 2, {"b": "café"}]}
+    trie[("text",)] = "café"
+    trie[("num",)] = 42
+
+    assert trie[("dict",)] == {"a": [1, 2, {"b": "café"}]}
+    assert trie[("text",)] == "café"
+    assert trie[("num",)] == 42
+    trie.close()
+
+
+def test_json_trie_datetime_and_uuid_values():
+    trie = _JSONSQLiteTrie()
+
+    trie[("stamp",)] = dt.datetime(2020, 1, 1, tzinfo=dt.timezone.utc)
+    trie[("id",)] = uuid.UUID(int=0)
+
+    # Serialized to their string forms, which is what reads back.
+    assert trie[("stamp",)] == "2020-01-01T00:00:00+00:00"
+    assert trie[("id",)] == "00000000-0000-0000-0000-000000000000"
+    trie.close()

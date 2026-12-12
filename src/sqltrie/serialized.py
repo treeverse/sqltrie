@@ -1,28 +1,28 @@
+import datetime as dt
 import json
+import uuid
 from abc import abstractmethod
 from typing import Any, Optional
 
-try:
-    import orjson
-
-    def json_loads(value):
-        return orjson.loads(value)  # pylint: disable=no-member
-
-    def json_dumps(value):
-        return orjson.dumps(value)  # pylint: disable=no-member
-
-except ImportError:
-    # NOTE: orjson doesn't support PyPy, see
-    # https://github.com/ijl/orjson/issues/90
-
-    def json_loads(value):
-        return json.load(value.decode("utf-8"))
-
-    def json_dumps(value):
-        return json.dumps(value).encode("utf-8")
-
-
 from .trie import AbstractTrie, Iterator, NodeFactory, TrieKey
+
+
+def _json_default(obj):
+    # Match orjson's native handling of these types so values that were
+    # storable through JSONTrie before keep serializing the same way.
+    if isinstance(obj, (dt.datetime, dt.date, dt.time)):
+        return obj.isoformat()
+    if isinstance(obj, uuid.UUID):
+        return str(obj)
+    raise TypeError(f"Object of type {obj.__class__.__name__} is not JSON serializable")
+
+
+def json_loads(value):
+    return json.loads(value)
+
+
+def json_dumps(value):
+    return json.dumps(value, default=_json_default).encode("utf-8")
 
 
 class SerializedTrie(AbstractTrie):

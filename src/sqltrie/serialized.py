@@ -3,23 +3,23 @@ from abc import abstractmethod
 from typing import Any, Optional
 
 try:
-    import orjson
-
-    def json_loads(value):
-        return orjson.loads(value)  # pylint: disable=no-member
-
-    def json_dumps(value):
-        return orjson.dumps(value)  # pylint: disable=no-member
-
+    import meteorjson
 except ImportError:
-    # NOTE: orjson doesn't support PyPy, see
-    # https://github.com/ijl/orjson/issues/90
+    # meteorjson supports neither PyPy nor Python < 3.10.
 
     def json_loads(value):
-        return json.load(value.decode("utf-8"))
+        return json.loads(value)
 
     def json_dumps(value):
         return json.dumps(value).encode("utf-8")
+
+else:
+
+    def json_loads(value):
+        return meteorjson.loads(value)
+
+    def json_dumps(value):
+        return meteorjson.dumps(value)
 
 
 from .trie import AbstractTrie, Iterator, NodeFactory, TrieKey
